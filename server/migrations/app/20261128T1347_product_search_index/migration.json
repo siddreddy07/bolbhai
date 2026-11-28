@@ -1,0 +1,10 @@
+{
+  "from": "5ae254307e6fd02f6d99c7002b4bc18114e1ac45276130d9309253ec3af24fa3",
+  "to": "5ae254307e6fd02f6d99c7002b4bc18114e1ac45276130d9309253ec3af24fa3",
+  "providedInvariants": [
+    "products-search-index",
+    "products-search-threshold"
+  ],
+  "createdAt": "2026-11-28T13:47:41.477Z",
+  "migrationHash": "5fe5161546b39e2331769a738a2f6aab4508e6c463798a54aa3a72962ac9070d"
+}

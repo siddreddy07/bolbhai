@@ -26,30 +26,23 @@ export async function searchProducts(queries: string[], limit = 5): Promise<Row[
   const wordLists = queries.map(words);
   if (!wordLists.some((w) => w.length)) return queries.map(() => []);
 
-  // For every product, "hits" adds up one score per query word:
-  //   1    = the word is in the name or brand as a whole word ("atta" in "Chakki Atta")
-  //   0.45 to 1 = a close spelling (pg_trgm), so "ashirvad" still finds "Aashirvaad"
-  //   0    = no match
+  // Each query word looks up its matching products in the trigram index, so other products are never scored.
+  // "%>>" is true for a whole word or a close spelling, so "ashirvad" still finds "Aashirvaad".
+  // The 0.45 cut-off is a database setting, and the index is "products_search_trgm" (see migrations).
+  // "hits" adds up one score per matched word (1 = whole word, less = close spelling).
   // Products with the highest hits come first, so a full match beats a partial one.
   const plan = db.raw.sql`
     SELECT q.idx::int AS idx, p.id::text AS id, p.cost::text AS cost, p.name, p.brand, p.quantity::text AS quantity, p.unit, p.category, p.barcode, p.hits::text AS hits
     FROM jsonb_array_elements(${JSON.stringify(wordLists)}::jsonb) WITH ORDINALITY AS q(wds, idx)
     CROSS JOIN LATERAL (
-      SELECT * FROM (
-        SELECT id, cost, name, brand, quantity, unit, category, barcode,
-          (SELECT coalesce(sum(
-              CASE
-                WHEN (products.name || ' ' || coalesce(products.brand, '')) ~* ('[[:<:]]' || w.word || '[[:>:]]') THEN 1
-                WHEN strict_word_similarity(w.word, products.name || ' ' || coalesce(products.brand, '')) >= 0.45
-                  THEN strict_word_similarity(w.word, products.name || ' ' || coalesce(products.brand, ''))
-                ELSE 0
-              END), 0)
-           FROM jsonb_array_elements_text(q.wds) AS w(word)) AS hits
-        FROM products
-        WHERE quantity IS NOT NULL
-      ) scored
-      WHERE hits > 0
-      ORDER BY hits DESC, length(name)
+      SELECT pr.id, pr.cost, pr.name, pr.brand, pr.quantity, pr.unit, pr.category, pr.barcode,
+        sum(strict_word_similarity(w.word, pr.name || ' ' || coalesce(pr.brand, ''))) AS hits
+      FROM jsonb_array_elements_text(q.wds) AS w(word)
+      JOIN products pr
+        ON (pr.name || ' ' || coalesce(pr.brand, '')) %>> w.word
+        AND pr.quantity IS NOT NULL
+      GROUP BY pr.id
+      ORDER BY hits DESC, length(pr.name)
       LIMIT 30
     ) p
   `

@@ -1,0 +1,66 @@
+[
+  {
+    "id": "index_products_search_trgm",
+    "invariantId": "products-search-index",
+    "label": "Index product name and brand for fuzzy search",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "dependency",
+        "name": "products_search_trgm"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create index \"products_search_trgm\"",
+        "sql": "CREATE INDEX IF NOT EXISTS products_search_trgm ON public.products USING gin ((name || ' ' || coalesce(brand, '')) gin_trgm_ops) WHERE quantity IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "confirm index \"products_search_trgm\" exists",
+        "sql": "SELECT to_regclass('public.products_search_trgm') IS NOT NULL AS \"result\"",
+        "params": [],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"products_search_trgm\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "set_strict_word_similarity_threshold",
+    "invariantId": "products-search-threshold",
+    "label": "Set the close-spelling threshold to 0.45",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "dependency",
+        "name": "pg_trgm"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "set pg_trgm.strict_word_similarity_threshold for this database",
+        "sql": "DO $$ BEGIN\n  PERFORM strict_word_similarity('a', 'a');\n  EXECUTE format('ALTER DATABASE %I SET pg_trgm.strict_word_similarity_threshold = 0.45', current_database());\nEND $$"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "confirm the threshold is saved on this database",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_db_role_setting s JOIN pg_database d ON d.oid = s.setdatabase WHERE d.datname = current_database() AND s.setrole = 0 AND 'pg_trgm.strict_word_similarity_threshold=0.45' = ANY (s.setconfig)) AS \"result\"",
+        "params": [],
+        "expectation": {
+          "expects": "present",
+          "object": "setting \"pg_trgm.strict_word_similarity_threshold\""
+        }
+      }
+    ]
+  }
+]
