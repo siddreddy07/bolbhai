@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { ImageResponse } from "next/og"
 
 // The picture shown when the link is shared (WhatsApp, X, LinkedIn, Google): the BolBhai mascot and the tagline.
-export const alt = "BolBhai: don't type, bol de bhai"
+export const alt = "BolBhai: Voice Billing Web App"
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"
 
@@ -54,7 +54,7 @@ export default async function Image() {
           Bol de, bhai.
         </div>
         <div style={{ fontSize: 30, marginTop: 36, opacity: 0.75 }}>
-          Voice billing, stock and khata for shopkeepers
+          Voice Billing Web App for shopkeepers
         </div>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
